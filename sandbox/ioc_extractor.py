@@ -1,3 +1,4 @@
+import ipaddress
 import re
 
 PATTERNS = {
@@ -12,7 +13,31 @@ PATTERNS = {
     "file_path": re.compile(r"\b[a-z]:\\[^\s\"'<>|*?]+", re.IGNORECASE),
 }
 
+FILE_EXTENSIONS = {
+    "dll", "exe", "sys", "drv", "ocx", "cpl", "scr", "msi", "bat", "cmd", "ps1", "vbs",
+    "txt", "log", "ini", "cfg", "config", "dat", "bin", "tmp", "pdb", "manifest",
+    "json", "xml", "html", "htm", "css", "js", "py", "cpp", "hpp", "cs",
+    "png", "jpg", "jpeg", "gif", "bmp", "ico", "rar", "doc", "docx", "xls", "xlsx", "pdf",
+    "php", "asp", "aspx", "jsp", "cgi",
+}
+
+MIN_DOMAIN_LENGTH = 5
+
 TRAILING_CHARACTERS = ".,;:)]}'\""
+
+
+def _is_public_ip(value):
+    try:
+        return ipaddress.ip_address(value).is_global
+    except ValueError:
+        return False
+
+
+def _is_likely_domain(value):
+    if len(value) < MIN_DOMAIN_LENGTH:
+        return False
+    top_level = value.rsplit(".", 1)[-1].lower()
+    return top_level not in FILE_EXTENSIONS
 
 
 def extract_iocs(strings):
@@ -21,6 +46,15 @@ def extract_iocs(strings):
     for text in strings:
         for ioc_type, pattern in PATTERNS.items():
             for match in pattern.findall(text):
-                found[ioc_type].add(match.rstrip(TRAILING_CHARACTERS))
+                value = match.rstrip(TRAILING_CHARACTERS)
+                if ioc_type == "ipv4" and not _is_public_ip(value):
+                    continue
+                if ioc_type == "domain":
+                    if not _is_likely_domain(value):
+                        continue
+                    value = value.lower()
+                if ioc_type == "email":
+                    value = value.lower()
+                found[ioc_type].add(value)
 
     return {ioc_type: sorted(values) for ioc_type, values in found.items()}
