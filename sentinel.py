@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 from sandbox.hashing import get_file_info
+from sandbox.strings_extractor import extract_strings
 
 MAX_FILE_SIZE = 50 * 1024 * 1024
 
@@ -10,6 +11,8 @@ MAX_FILE_SIZE = 50 * 1024 * 1024
 def parse_args():
     parser = argparse.ArgumentParser(description="SentinelSandbox - static file triage")
     parser.add_argument("file", help="path to the file to analyse")
+    parser.add_argument("--min-length", type=int, default=4, help="minimum string length (default 4)")
+    parser.add_argument("--show-strings", type=int, default=0, metavar="N", help="print the first N strings")
     return parser.parse_args()
 
 
@@ -25,6 +28,12 @@ def print_file_info(file_info):
     print(f"SHA256:  {file_info['hashes']['sha256']}")
 
 
+def print_strings(strings, show):
+    print(f"\nStrings found: {len(strings)}")
+    for text in strings[:show]:
+        print(f"  {text}")
+
+
 def main():
     args = parse_args()
     path = Path(args.file)
@@ -37,7 +46,10 @@ def main():
         return 1
 
     file_info = get_file_info(path)
+    strings = extract_strings(path, args.min_length)
+
     print_file_info(file_info)
+    print_strings(strings, args.show_strings)
     return 0
 
 
